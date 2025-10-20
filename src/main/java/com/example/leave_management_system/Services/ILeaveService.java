@@ -2,6 +2,7 @@ package com.example.leave_management_system.Services;
 
 import com.example.leave_management_system.DTO.LeaveRequestDto;
 import com.example.leave_management_system.DTO.LeaveResponseDto;
+import com.example.leave_management_system.Entities.User;
 import org.springframework.security.core.Authentication;
 
 import java.util.List;
@@ -75,4 +76,11 @@ public interface ILeaveService {
      * @throws IllegalArgumentException if status is invalid
      */
     LeaveResponseDto updateLeaveStatus(Long id, String newStatusString);
+
+    /**
+     * Calculates the total number of approved leave days taken by a user
+     * @param user The user to calculate leaves for
+     * @return Total days of approved leaves taken
+     */
+    long calculateLeavesTaken(User user);
 }

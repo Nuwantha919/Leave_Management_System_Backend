@@ -14,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -165,6 +166,16 @@ public class LeaveService implements ILeaveService {
 
         Leave updatedLeave = leaveRepository.save(existingLeave);
         return mapToDto(updatedLeave);
+    }
+
+    @Override
+    public long calculateLeavesTaken(User user) {
+        List<Leave> approvedLeaves = leaveRepository.findByEmployeeAndStatus(user, LeaveStatus.APPROVED);
+        long totalDaysTaken = 0;
+        for (Leave leave : approvedLeaves) {
+            totalDaysTaken += ChronoUnit.DAYS.between(leave.getStartDate(), leave.getEndDate()) + 1;
+        }
+        return totalDaysTaken;
     }
 
     // --- Helper Methods ---
