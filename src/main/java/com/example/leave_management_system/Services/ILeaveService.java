@@ -34,17 +34,15 @@ public interface ILeaveService {
     LeaveResponseDto getLeaveById(Long id, Authentication authentication);
 
     /**
-     * Retrieves all leaves in the system (Admin only)
-     * @return List of all leaves
+     * Retrieves leaves based on user role and optional filter.
+     * - Admins can see all leaves or filter by employee name
+     * - Regular users can only see their own leaves
+     * 
+     * @param employeeName Optional employee name filter (Admin only)
+     * @param authentication Current user's authentication object
+     * @return List of leaves based on permissions
      */
-    List<LeaveResponseDto> getAllLeaves();
-
-    /**
-     * Retrieves leaves for a specific employee by username
-     * @param employeeName Username of the employee
-     * @return List of leaves for that employee
-     */
-    List<LeaveResponseDto> getLeavesByEmployeeName(String employeeName);
+    List<LeaveResponseDto> getAllLeaves(String employeeName, Authentication authentication);
 
     /**
      * Updates an existing leave request

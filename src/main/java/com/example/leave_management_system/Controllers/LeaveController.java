@@ -9,7 +9,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -29,35 +28,19 @@ public class LeaveController {
     @PostMapping
     public ResponseEntity<LeaveResponseDto> createLeave(
             @Valid @RequestBody LeaveRequestDto leaveRequestDto,
-            Authentication authentication // Inject authentication object
+            Authentication authentication
     ) {
-        // Pass the DTO and the logged-in user's details to the service
         LeaveResponseDto createdLeave = leaveService.createLeave(leaveRequestDto, authentication);
         return new ResponseEntity<>(createdLeave, HttpStatus.CREATED);
     }
 
-    // GET /api/leaves
+    // GET /api/leaves — Get leaves based on user role and optional filter
     @GetMapping
     public ResponseEntity<List<LeaveResponseDto>> getAllLeaves(
             @RequestParam(required = false) String employeeName,
             Authentication authentication
     ) {
-        String loggedInUsername = authentication.getName();
-        boolean isAdmin = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(role -> role.equals("ADMIN"));
-
-        List<LeaveResponseDto> leaves;
-
-        if (isAdmin) {
-            if (employeeName != null && !employeeName.isEmpty()) {
-                leaves = leaveService.getLeavesByEmployeeName(employeeName);
-            } else {
-                leaves = leaveService.getAllLeaves();
-            }
-        } else {
-            leaves = leaveService.getLeavesByEmployeeName(loggedInUsername);
-        }
+        List<LeaveResponseDto> leaves = leaveService.getAllLeaves(employeeName, authentication);
         return ResponseEntity.ok(leaves);
     }
 

@@ -72,13 +72,43 @@ public class LeaveService implements ILeaveService {
     }
 
     @Override
-    public List<LeaveResponseDto> getAllLeaves() {
-        return leaveRepository.findAll().stream().map(this::mapToDto).collect(Collectors.toList());
+    public List<LeaveResponseDto> getAllLeaves(String employeeName, Authentication authentication) {
+        String loggedInUsername = authentication.getName();
+        boolean isAdmin = isAdmin(authentication);
+
+        // Business logic: Determine which leaves to return based on role
+        if (isAdmin) {
+            // Admin can filter by employee name or see all
+            if (employeeName != null && !employeeName.isEmpty()) {
+                return getLeavesByEmployeeName(employeeName);
+            } else {
+                return getAllLeavesFromRepository();
+            }
+        } else {
+            // Regular users can only see their own leaves
+            return getLeavesByEmployeeName(loggedInUsername);
+        }
     }
 
-    @Override
-    public List<LeaveResponseDto> getLeavesByEmployeeName(String employeeName) {
-        return leaveRepository.findByEmployee_Username(employeeName).stream().map(this::mapToDto).collect(Collectors.toList());
+    /**
+     * Internal method to get all leaves from repository
+     * @return List of all leaves
+     */
+    private List<LeaveResponseDto> getAllLeavesFromRepository() {
+        return leaveRepository.findAll().stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Internal method to get leaves by employee username
+     * @param employeeName Username of the employee
+     * @return List of leaves for that employee
+     */
+    private List<LeaveResponseDto> getLeavesByEmployeeName(String employeeName) {
+        return leaveRepository.findByEmployee_Username(employeeName).stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
     }
 
     @Override
