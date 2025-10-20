@@ -15,27 +15,30 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Implementation of IAuthService.
+ * Handles authentication and user management operations.
+ */
 @Service
-public class AuthService {
+public class AuthService implements IAuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final LeaveRepository leaveRepository; // Add this
+    private final LeaveRepository leaveRepository;
 
-    // Update constructor
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, LeaveRepository leaveRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.leaveRepository = leaveRepository;
     }
 
-    // Your original authenticate method (no changes)
+    @Override
     public Optional<User> authenticate(LoginRequest request) {
         return userRepository.findByUsername(request.getUsername())
                 .filter(user -> passwordEncoder.matches(request.getPassword(), user.getPassword()));
     }
 
-    // Update createUser method
+    @Override
     public User createUser(UserRegistrationDto registrationDto) {
         if (userRepository.findByUsername(registrationDto.getUsername()).isPresent()) {
             throw new IllegalStateException("Username '" + registrationDto.getUsername() + "' already exists.");
@@ -44,11 +47,11 @@ public class AuthService {
         newUser.setUsername(registrationDto.getUsername());
         newUser.setPassword(passwordEncoder.encode(registrationDto.getPassword()));
         newUser.setRole(registrationDto.getRole().toUpperCase());
-        newUser.setMaximumLeaveCount(registrationDto.getMaximumLeaveCount()); // Set new field
+        newUser.setMaximumLeaveCount(registrationDto.getMaximumLeaveCount());
         return userRepository.save(newUser);
     }
 
-    // New method to calculate leaves
+    @Override
     public long calculateLeavesTaken(User user) {
         List<Leave> approvedLeaves = leaveRepository.findByEmployeeAndStatus(user, LeaveStatus.APPROVED);
         long totalDaysTaken = 0;

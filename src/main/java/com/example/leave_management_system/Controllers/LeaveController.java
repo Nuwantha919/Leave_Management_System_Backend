@@ -3,7 +3,7 @@ package com.example.leave_management_system.Controllers;
 import com.example.leave_management_system.DTO.LeaveRequestDto;
 import com.example.leave_management_system.DTO.LeaveResponseDto;
 import com.example.leave_management_system.DTO.LeaveStatusUpdateDto;
-import com.example.leave_management_system.Services.LeaveService;
+import com.example.leave_management_system.Services.ILeaveService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,12 +14,16 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * REST Controller for leave management endpoints.
+ * Depends on ILeaveService interface (Dependency Inversion Principle).
+ */
 @RestController
 @RequestMapping("/api/leaves")
 @RequiredArgsConstructor
 public class LeaveController {
 
-    private final LeaveService leaveService;
+    private final ILeaveService leaveService;
 
     // POST /api/leaves — Create a leave request.
     @PostMapping
