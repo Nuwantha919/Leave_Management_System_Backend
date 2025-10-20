@@ -7,6 +7,7 @@ import com.example.leave_management_system.DTO.LoginResponse;
 import com.example.leave_management_system.Entities.User;
 import com.example.leave_management_system.Services.IAuthService;
 import com.example.leave_management_system.Services.ILeaveService;
+import com.example.leave_management_system.Services.ITokenService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,7 +18,7 @@ import java.util.Optional;
 
 /**
  * REST Controller for authentication endpoints.
- * Depends on IAuthService and ILeaveService interfaces (Dependency Inversion Principle).
+ * Depends on IAuthService, ILeaveService, and ITokenService interfaces (Dependency Inversion Principle).
  */
 @RestController
 @RequestMapping("/login")
@@ -27,6 +28,7 @@ public class AuthController {
 
     private final IAuthService authService;
     private final ILeaveService leaveService;
+    private final ITokenService tokenService;
 
     @PostMapping
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
@@ -34,7 +36,9 @@ public class AuthController {
 
         if (authenticatedUser.isPresent()) {
             User user = authenticatedUser.get();
-            String tokenValue = String.format("SESSION_FLAG_%s_%s", user.getRole().toUpperCase(), user.getUsername());
+            
+            // Use TokenService to generate token
+            String tokenValue = tokenService.generateToken(user);
 
             // Calculate leave data using LeaveService
             long leavesTaken = leaveService.calculateLeavesTaken(user);
