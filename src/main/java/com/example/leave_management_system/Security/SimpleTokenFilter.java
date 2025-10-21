@@ -1,5 +1,6 @@
 package com.example.leave_management_system.Security;
 
+import com.example.leave_management_system.Services.ITokenService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,9 +16,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Collections;
 
+/**
+ * Security filter for token-based authentication.
+ * Uses TokenService to parse and validate tokens (Separation of Concerns).
+ */
 @Component
 @RequiredArgsConstructor
 public class SimpleTokenFilter extends OncePerRequestFilter {
+
+    private final ITokenService tokenService;
 
     @Override
     protected void doFilterInternal(
@@ -28,38 +35,39 @@ public class SimpleTokenFilter extends OncePerRequestFilter {
 
         final String authHeader = request.getHeader("Authorization");
 
-        if (authHeader == null || !authHeader.startsWith("Bearer SESSION_FLAG_")) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // --- THIS LOGIC IS NEW ---
         try {
+            // Extract token from "Bearer TOKEN" format
             String token = authHeader.substring(7); // Removes "Bearer "
-            String[] parts = token.replace("SESSION_FLAG_", "").split("_", 2);
 
-            if (parts.length != 2) {
+            // Validate token format using TokenService
+            if (!tokenService.isValidTokenFormat(token)) {
                 filterChain.doFilter(request, response);
                 return;
             }
 
-            String role = parts[0];
-            String username = parts[1];
+            // Extract username and role using TokenService
+            String username = tokenService.extractUsername(token);
+            String role = tokenService.extractRole(token);
 
-            // Now the Authentication object knows WHO the user is (the principal)
+            // Create authentication object
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                     username, // Principal is the username
                     null,
                     Collections.singletonList(new SimpleGrantedAuthority(role))
             );
 
+            // Set authentication in security context
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
         } catch (Exception e) {
-            // If token parsing fails, clear the context
+            // If token parsing fails, clear the context and continue
             SecurityContextHolder.clearContext();
         }
-        // --- END OF NEW LOGIC ---
 
         filterChain.doFilter(request, response);
     }

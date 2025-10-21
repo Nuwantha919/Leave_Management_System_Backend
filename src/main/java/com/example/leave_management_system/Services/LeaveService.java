@@ -14,17 +14,22 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Implementation of ILeaveService.
+ * Handles all leave management operations with proper authorization.
+ */
 @Service
 @RequiredArgsConstructor
-public class LeaveService {
+public class LeaveService implements ILeaveService {
 
     private final LeaveRepository leaveRepository;
     private final UserRepository userRepository;
 
-    // POST /leaves (with security)
+    @Override
     public LeaveResponseDto createLeave(LeaveRequestDto leaveRequestDto, Authentication authentication) {
         String username = authentication.getName();
         User employee = userRepository.findByUsername(username)
@@ -34,7 +39,6 @@ public class LeaveService {
             throw new IllegalArgumentException("End date cannot be before start date.");
         }
 
-        // --- CONFLICT DETECTION: Check for overlapping APPROVED leaves ---
         List<Leave> overlappingLeaves = leaveRepository.findOverlappingApprovedLeaves(
                 employee,
                 leaveRequestDto.getStartDate(),
@@ -42,14 +46,11 @@ public class LeaveService {
         );
 
         if (!overlappingLeaves.isEmpty()) {
-            // Throw an exception if a conflict is found.
-            // The message provides details on the first found conflict.
             Leave conflict = overlappingLeaves.get(0);
             throw new IllegalStateException("Leave request conflicts with an existing APPROVED leave from " +
                     conflict.getStartDate() +
                     " to " + conflict.getEndDate());
         }
-        // --- END CONFLICT DETECTION ---
 
         Leave leave = Leave.builder()
                 .employee(employee)
@@ -63,7 +64,7 @@ public class LeaveService {
         return mapToDto(savedLeave);
     }
 
-    // GET /leaves/:id (with security)
+    @Override
     public LeaveResponseDto getLeaveById(Long id, Authentication authentication) {
         Leave leave = leaveRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Leave not found with ID: " + id));
@@ -71,17 +72,47 @@ public class LeaveService {
         return mapToDto(leave);
     }
 
-    // GET /leaves (no security needed here, handled in controller)
-    public List<LeaveResponseDto> getAllLeaves() {
-        return leaveRepository.findAll().stream().map(this::mapToDto).collect(Collectors.toList());
+    @Override
+    public List<LeaveResponseDto> getAllLeaves(String employeeName, Authentication authentication) {
+        String loggedInUsername = authentication.getName();
+        boolean isAdmin = isAdmin(authentication);
+
+        // Business logic: Determine which leaves to return based on role
+        if (isAdmin) {
+            // Admin can filter by employee name or see all
+            if (employeeName != null && !employeeName.isEmpty()) {
+                return getLeavesByEmployeeName(employeeName);
+            } else {
+                return getAllLeavesFromRepository();
+            }
+        } else {
+            // Regular users can only see their own leaves
+            return getLeavesByEmployeeName(loggedInUsername);
+        }
     }
 
-    // GET /leaves?employee=... (no security needed here)
-    public List<LeaveResponseDto> getLeavesByEmployeeName(String employeeName) {
-        return leaveRepository.findByEmployee_Username(employeeName).stream().map(this::mapToDto).collect(Collectors.toList());
+    /**
+     * Internal method to get all leaves from repository
+     * @return List of all leaves
+     */
+    private List<LeaveResponseDto> getAllLeavesFromRepository() {
+        return leaveRepository.findAll().stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
     }
 
-    // PUT /leaves/:id (with security)
+    /**
+     * Internal method to get leaves by employee username
+     * @param employeeName Username of the employee
+     * @return List of leaves for that employee
+     */
+    private List<LeaveResponseDto> getLeavesByEmployeeName(String employeeName) {
+        return leaveRepository.findByEmployee_Username(employeeName).stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public LeaveResponseDto updateLeave(Long id, LeaveRequestDto leaveRequestDto, Authentication authentication) {
         Leave existingLeave = leaveRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Leave not found with ID: " + id));
@@ -108,7 +139,7 @@ public class LeaveService {
         return mapToDto(updatedLeave);
     }
 
-    // DELETE /leaves/:id (with security)
+    @Override
     public void deleteLeave(Long id, Authentication authentication) {
         Leave leave = leaveRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Leave not found with ID: " + id));
@@ -121,12 +152,7 @@ public class LeaveService {
         leaveRepository.delete(leave);
     }
 
-    /**
-     * Updates only the status of a leave request (Admin/Manager action).
-     * @param id The ID of the leave.
-     * @param newStatusString The new status as a string ("APPROVED" or "REJECTED").
-     * @return The updated leave DTO.
-     */
+    @Override
     public LeaveResponseDto updateLeaveStatus(Long id, String newStatusString) {
         Leave existingLeave = leaveRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Leave not found with ID: " + id));
@@ -138,11 +164,18 @@ public class LeaveService {
             throw new IllegalArgumentException("Invalid leave status: " + newStatusString);
         }
 
-        // NOTE: A more complex system would check for conflicts here if status is set to APPROVED,
-        // but for basic implementation, we skip it.
-
         Leave updatedLeave = leaveRepository.save(existingLeave);
         return mapToDto(updatedLeave);
+    }
+
+    @Override
+    public long calculateLeavesTaken(User user) {
+        List<Leave> approvedLeaves = leaveRepository.findByEmployeeAndStatus(user, LeaveStatus.APPROVED);
+        long totalDaysTaken = 0;
+        for (Leave leave : approvedLeaves) {
+            totalDaysTaken += ChronoUnit.DAYS.between(leave.getStartDate(), leave.getEndDate()) + 1;
+        }
+        return totalDaysTaken;
     }
 
     // --- Helper Methods ---

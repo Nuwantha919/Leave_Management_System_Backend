@@ -5,24 +5,30 @@ package com.example.leave_management_system.Controllers;
 import com.example.leave_management_system.DTO.LoginRequest;
 import com.example.leave_management_system.DTO.LoginResponse;
 import com.example.leave_management_system.Entities.User;
-import com.example.leave_management_system.Services.AuthService;
+import com.example.leave_management_system.Services.IAuthService;
+import com.example.leave_management_system.Services.ILeaveService;
+import com.example.leave_management_system.Services.ITokenService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Optional;
 
+/**
+ * REST Controller for authentication endpoints.
+ * Depends on IAuthService, ILeaveService, and ITokenService interfaces (Dependency Inversion Principle).
+ */
 @RestController
 @RequestMapping("/login")
 @CrossOrigin("*")
+@RequiredArgsConstructor
 public class AuthController {
 
-    private final AuthService authService;
-
-    public AuthController(AuthService authService) {
-        this.authService = authService;
-    }
+    private final IAuthService authService;
+    private final ILeaveService leaveService;
+    private final ITokenService tokenService;
 
     @PostMapping
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
@@ -30,10 +36,12 @@ public class AuthController {
 
         if (authenticatedUser.isPresent()) {
             User user = authenticatedUser.get();
-            String tokenValue = String.format("SESSION_FLAG_%s_%s", user.getRole().toUpperCase(), user.getUsername());
+            
+            // Use TokenService to generate token
+            String tokenValue = tokenService.generateToken(user);
 
-            // Calculate leave data
-            long leavesTaken = authService.calculateLeavesTaken(user);
+            // Calculate leave data using LeaveService
+            long leavesTaken = leaveService.calculateLeavesTaken(user);
             long leaveBalance = user.getMaximumLeaveCount() - leavesTaken;
 
             LoginResponse response = LoginResponse.builder()
