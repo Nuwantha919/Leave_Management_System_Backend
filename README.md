@@ -100,6 +100,31 @@ spring.jpa.show-sql=true
 server.port=8080
 
 ### Run the app
-```http
+```bash
 mvn spring-boot:run
+```
+
+### Run Tests
+Run all unit tests with Maven:
+```bash
+mvn test
+```
+
+Or using the Maven wrapper:
+```bash
+# On Windows
+.\mvnw.cmd test
+
+# On Linux/Mac
+./mvnw test
+```
+
+To run tests with detailed output:
+```bash
+mvn test -X
+```
+
+To run a specific test class:
+```bash
+mvn test -Dtest=LeaveServiceTest
 ```
