@@ -2,6 +2,7 @@ package com.example.leave_management_system.Services;
 
 import com.example.leave_management_system.DTO.LeaveRequestDto;
 import com.example.leave_management_system.DTO.LeaveResponseDto;
+import com.example.leave_management_system.DTO.PagedResponse;
 import com.example.leave_management_system.Entities.Leave;
 import com.example.leave_management_system.Entities.User;
 import com.example.leave_management_system.Enums.LeaveStatus;
@@ -9,6 +10,10 @@ import com.example.leave_management_system.Repositories.LeaveRepository;
 import com.example.leave_management_system.Repositories.UserRepository;
 import com.example.leave_management_system.Utility.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -89,6 +94,56 @@ public class LeaveService implements ILeaveService {
             // Regular users can only see their own leaves
             return getLeavesByEmployeeName(loggedInUsername);
         }
+    }
+
+    @Override
+    public PagedResponse<LeaveResponseDto> getAllLeavesPaginated(String employeeName, String status, int page, int size, Authentication authentication) {
+        String loggedInUsername = authentication.getName();
+        boolean isAdmin = isAdmin(authentication);
+
+        // Create pageable with sorting by ID descending (newest first)
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
+
+        Page<Leave> leavePage;
+
+        if (isAdmin) {
+            // Admin can see all leaves with optional filters
+            if (employeeName != null && !employeeName.isEmpty() && status != null && !status.isEmpty() && !status.equalsIgnoreCase("ALL")) {
+                // Filter by both employee name and status
+                LeaveStatus leaveStatus = LeaveStatus.valueOf(status.toUpperCase());
+                leavePage = leaveRepository.findByEmployeeNameContainingAndStatus(employeeName, leaveStatus, pageable);
+            } else if (employeeName != null && !employeeName.isEmpty()) {
+                // Filter by employee name only
+                leavePage = leaveRepository.findByEmployeeNameContaining(employeeName, pageable);
+            } else if (status != null && !status.isEmpty() && !status.equalsIgnoreCase("ALL")) {
+                // Filter by status only
+                LeaveStatus leaveStatus = LeaveStatus.valueOf(status.toUpperCase());
+                leavePage = leaveRepository.findByStatus(leaveStatus, pageable);
+            } else {
+                // No filters
+                leavePage = leaveRepository.findAll(pageable);
+            }
+        } else {
+            // Regular users can only see their own leaves
+            // For non-admin users, we'll filter by their username
+            leavePage = leaveRepository.findByEmployeeNameContaining(loggedInUsername, pageable);
+        }
+
+        // Convert to DTOs
+        List<LeaveResponseDto> leaveDtos = leavePage.getContent().stream()
+                .map(this::mapToDto)
+                .collect(Collectors.toList());
+
+        // Build paginated response
+        return PagedResponse.<LeaveResponseDto>builder()
+                .content(leaveDtos)
+                .currentPage(leavePage.getNumber())
+                .totalPages(leavePage.getTotalPages())
+                .totalElements(leavePage.getTotalElements())
+                .pageSize(leavePage.getSize())
+                .first(leavePage.isFirst())
+                .last(leavePage.isLast())
+                .build();
     }
 
     /**

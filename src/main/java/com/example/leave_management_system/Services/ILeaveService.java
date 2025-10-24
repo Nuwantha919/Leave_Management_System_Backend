@@ -2,6 +2,7 @@ package com.example.leave_management_system.Services;
 
 import com.example.leave_management_system.DTO.LeaveRequestDto;
 import com.example.leave_management_system.DTO.LeaveResponseDto;
+import com.example.leave_management_system.DTO.PagedResponse;
 import com.example.leave_management_system.Entities.User;
 import org.springframework.security.core.Authentication;
 
@@ -44,6 +45,20 @@ public interface ILeaveService {
      * @return List of leaves based on permissions
      */
     List<LeaveResponseDto> getAllLeaves(String employeeName, Authentication authentication);
+
+    /**
+     * Retrieves paginated leaves based on user role and optional filters.
+     * - Admins can see all leaves or filter by employee name and status
+     * - Regular users can only see their own leaves
+     * 
+     * @param employeeName Optional employee name filter (Admin only)
+     * @param status Optional status filter
+     * @param page Page number (0-indexed)
+     * @param size Number of items per page
+     * @param authentication Current user's authentication object
+     * @return Paginated response containing leaves
+     */
+    PagedResponse<LeaveResponseDto> getAllLeavesPaginated(String employeeName, String status, int page, int size, Authentication authentication);
 
     /**
      * Updates an existing leave request

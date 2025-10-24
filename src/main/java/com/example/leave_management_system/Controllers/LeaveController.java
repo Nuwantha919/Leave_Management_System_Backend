@@ -3,6 +3,7 @@ package com.example.leave_management_system.Controllers;
 import com.example.leave_management_system.DTO.LeaveRequestDto;
 import com.example.leave_management_system.DTO.LeaveResponseDto;
 import com.example.leave_management_system.DTO.LeaveStatusUpdateDto;
+import com.example.leave_management_system.DTO.PagedResponse;
 import com.example.leave_management_system.Services.ILeaveService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,19 @@ public class LeaveController {
     ) {
         List<LeaveResponseDto> leaves = leaveService.getAllLeaves(employeeName, authentication);
         return ResponseEntity.ok(leaves);
+    }
+
+    // GET /api/leaves/paginated — Get paginated leaves with filters
+    @GetMapping("/paginated")
+    public ResponseEntity<PagedResponse<LeaveResponseDto>> getAllLeavesPaginated(
+            @RequestParam(required = false) String employeeName,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            Authentication authentication
+    ) {
+        PagedResponse<LeaveResponseDto> paginatedLeaves = leaveService.getAllLeavesPaginated(employeeName, status, page, size, authentication);
+        return ResponseEntity.ok(paginatedLeaves);
     }
 
     // GET /api/leaves/:id
